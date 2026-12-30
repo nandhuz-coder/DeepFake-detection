@@ -68,3 +68,73 @@ def detect_and_crop_face(image):
     cropped_face = image[y:y + h, x:x + w]
 
     return cropped_face
+
+def resize_face(face_image, size=(224, 224)):
+    """
+    Resize a cropped face to the required model input size.
+    """
+
+    if face_image is None or face_image.size == 0:
+        raise ValueError("Invalid face image.")
+
+    resized_face = cv2.resize(
+        face_image,
+        size,
+        interpolation=cv2.INTER_AREA
+    )
+
+    return resized_face
+
+
+import numpy as np
+
+
+def normalize_image(image):
+    """
+    Normalize image pixel values from 0-255 to 0-1.
+    """
+
+    if image is None or image.size == 0:
+        raise ValueError("Invalid image.")
+
+    normalized_image = image.astype(np.float32) / 255.0
+
+    return normalized_image
+
+def preprocess_image(image_path):
+    """
+    Complete image preprocessing pipeline:
+    1. Load image
+    2. Detect and crop face
+    3. Resize face to 224x224
+    4. Normalize pixel values
+    """
+
+    image = load_image(image_path)
+
+    face = detect_and_crop_face(image)
+
+    resized_face = resize_face(face)
+
+    normalized_face = normalize_image(resized_face)
+
+    return normalized_face
+
+def save_processed_face(image, output_path):
+    """
+    Save a normalized RGB face image.
+    """
+
+    if image is None or image.size == 0:
+        raise ValueError("Invalid image.")
+
+    image_uint8 = (image * 255).clip(0, 255).astype(np.uint8)
+
+    image_bgr = cv2.cvtColor(image_uint8, cv2.COLOR_RGB2BGR)
+
+    success = cv2.imwrite(str(output_path), image_bgr)
+
+    if not success:
+        raise IOError(f"Could not save image: {output_path}")
+
+    return output_path
