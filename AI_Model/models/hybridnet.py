@@ -1,3 +1,4 @@
+
 import torch
 import torch.nn as nn
 
@@ -132,6 +133,8 @@ class SEBlock(nn.Module):
         weights = weights.view(batch_size, channels, 1, 1)
 
         return x * weights
+
+
 class HybridNet(nn.Module):
     def __init__(self, feature_dim=512):
         super(HybridNet, self).__init__()
@@ -153,8 +156,12 @@ class HybridNet(nn.Module):
         # Global average pooling
         self.global_pool = nn.AdaptiveAvgPool2d(1)
 
-        # Feature projection
-        self.feature_layer = nn.Linear(512, feature_dim)
+        # Feature projection with normalization and activation
+        self.feature_layer = nn.Sequential(
+            nn.Linear(512, feature_dim),
+            nn.BatchNorm1d(feature_dim),
+            nn.ReLU(inplace=True)
+        )
 
     def forward_features(self, x):
         x = self.stem(x)
@@ -179,4 +186,3 @@ class HybridNet(nn.Module):
         features = self.feature_layer(x)
 
         return features
-
