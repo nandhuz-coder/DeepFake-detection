@@ -49,3 +49,69 @@ class PrototypeClassifier(nn.Module):
         )
 
         return class_probabilities
+
+def prototype_classification_loss(scores, labels):
+    """
+    scores: [batch_size, 5]
+    labels: [batch_size]
+        0 = Real
+        1 = Fake
+    """
+
+    real_scores = scores[:, 0]
+    fake_scores = scores[:, 1:]
+
+    # Real samples should match the real prototype
+    real_loss = F.cross_entropy(
+        scores,
+        labels * 0
+    )
+
+    # Fake samples should match one of the fake prototypes
+    fake_loss = F.cross_entropy(
+        fake_scores,
+        torch.zeros_like(labels)
+    )
+
+    # Apply the appropriate loss to each sample
+    loss_mask = labels == 0
+
+    if loss_mask.any() and (~loss_mask).any():
+        loss = (
+            real_loss * loss_mask.float().mean()
+            + fake_loss * (~loss_mask).float().mean()
+        )
+    elif loss_mask.all():
+        loss = real_loss
+    else:
+        loss = fake_loss
+
+    return loss
+
+
+def prototype_classification_loss(scores, labels):
+    """
+    scores: [batch_size, 5]
+    labels: [batch_size]
+        0 = Real
+        1 = Fake
+    """
+
+    # Real prototype score
+    real_scores = scores[:, 0]
+
+    # Combine the scores of all fake prototypes
+    fake_scores = torch.logsumexp(scores[:, 1:], dim=1)
+
+    # Create two class scores: Real and Fake
+    class_scores = torch.stack(
+        [real_scores, fake_scores],
+        dim=1
+    )
+
+    # Calculate classification loss
+    loss = F.cross_entropy(class_scores, labels)
+
+    return loss
+
+
