@@ -1,6 +1,10 @@
+
 from fastapi import FastAPI, UploadFile, File, HTTPException
 import cv2
 import numpy as np
+
+from AI_Model.preprocessing.preprocess import preprocess_image_array
+
 
 app = FastAPI(
     title="Deepfake Detection API",
@@ -60,12 +64,24 @@ async def upload_image(file: UploadFile = File(...)):
 
     height, width = image.shape[:2]
 
+    # Convert BGR to RGB
+    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+    # Preprocess the image
+    try:
+        processed_face = preprocess_image_array(image_rgb)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
     return {
         "status": "success",
         "filename": file.filename,
-        "width": width,
-        "height": height,
-        "message": "Image uploaded and validated successfully."
+        "original_width": width,
+        "original_height": height,
+        "processed_shape": list(processed_face.shape),
+        "message": "Face detected and preprocessed successfully."
     }
-
-

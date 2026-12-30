@@ -138,3 +138,22 @@ def save_processed_face(image, output_path):
         raise IOError(f"Could not save image: {output_path}")
 
     return output_path
+
+def preprocess_image_array(image):
+    """
+    Preprocess an RGB image array:
+    1. Detect and crop the largest face
+    2. Resize face to 224x224
+    3. Normalize pixel values to 0-1
+    """
+
+    if image is None or image.size == 0:
+        raise ValueError("Invalid image.")
+
+    face = detect_and_crop_face(image)
+
+    resized_face = resize_face(face)
+
+    normalized_face = normalize_image(resized_face)
+
+    return normalized_face
