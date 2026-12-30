@@ -41,3 +41,9 @@ AI_Model/checkpoints/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Datasets and generated media
+datasets/
+*.mp4
+*.avi
+*.mov
