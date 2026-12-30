@@ -4,6 +4,8 @@ from AI_Model.models.deepfake_model import DeepfakeDetectionModel
 from AI_Model.explainability.gradcam import GradCAM
 from AI_Model.evaluation.faithfulness import deletion_test
 from AI_Model.evaluation.faithfulness import insertion_test
+from AI_Model.evaluation.faithfulness import calculate_auc
+
 
 # Initialize model
 model = DeepfakeDetectionModel()
@@ -38,6 +40,20 @@ insertion_scores = insertion_test(
     heatmap,
     steps=10
 )
+
+# Calculate AUC
+deletion_auc = calculate_auc(deletion_scores)
+insertion_auc = calculate_auc(insertion_scores)
+
+print("\nDeletion AUC:", deletion_auc.item())
+print("Insertion AUC:", insertion_auc.item())
+
+print(
+    "AUC values finite:",
+    torch.isfinite(deletion_auc).all().item()
+    and torch.isfinite(insertion_auc).all().item()
+)
+
 
 print("\nInsertion scores shape:", insertion_scores.shape)
 print(

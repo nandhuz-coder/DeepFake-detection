@@ -138,3 +138,20 @@ def insertion_test(model, image, heatmap, steps=10):
     return torch.stack(insertion_scores, dim=1)
 
 
+def calculate_auc(scores):
+    """
+    Calculate normalized Area Under the Curve.
+    """
+
+    steps = scores.shape[1]
+
+    x = torch.linspace(
+        0, 1, steps,
+        device=scores.device
+    )
+
+    auc = torch.trapezoid(scores, x=x, dim=1)
+
+    return auc
+
+
