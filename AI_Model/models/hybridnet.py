@@ -132,7 +132,6 @@ class SEBlock(nn.Module):
         weights = weights.view(batch_size, channels, 1, 1)
 
         return x * weights
-
 class HybridNet(nn.Module):
     def __init__(self, feature_dim=512):
         super(HybridNet, self).__init__()
@@ -157,7 +156,7 @@ class HybridNet(nn.Module):
         # Feature projection
         self.feature_layer = nn.Linear(512, feature_dim)
 
-    def forward(self, x):
+    def forward_features(self, x):
         x = self.stem(x)
 
         x = self.residual1(x)
@@ -169,10 +168,15 @@ class HybridNet(nn.Module):
         x = self.depthwise2(x)
         x = self.se2(x)
 
-        x = self.global_pool(x)
+        return x
 
+    def forward(self, x):
+        x = self.forward_features(x)
+
+        x = self.global_pool(x)
         x = torch.flatten(x, 1)
 
         features = self.feature_layer(x)
 
         return features
+
