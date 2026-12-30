@@ -132,3 +132,47 @@ class SEBlock(nn.Module):
         weights = weights.view(batch_size, channels, 1, 1)
 
         return x * weights
+
+class HybridNet(nn.Module):
+    def __init__(self, feature_dim=512):
+        super(HybridNet, self).__init__()
+
+        # Initial feature extraction
+        self.stem = ConvBlock(3, 32, kernel_size=3, stride=2)
+
+        # Residual feature extraction
+        self.residual1 = ResidualBlock(32, 64, stride=2)
+        self.residual2 = ResidualBlock(64, 128, stride=2)
+
+        # Depthwise-separable feature extraction
+        self.depthwise1 = DepthwiseSeparableConv(128, 256, stride=2)
+        self.se1 = SEBlock(256)
+
+        self.depthwise2 = DepthwiseSeparableConv(256, 512, stride=2)
+        self.se2 = SEBlock(512)
+
+        # Global average pooling
+        self.global_pool = nn.AdaptiveAvgPool2d(1)
+
+        # Feature projection
+        self.feature_layer = nn.Linear(512, feature_dim)
+
+    def forward(self, x):
+        x = self.stem(x)
+
+        x = self.residual1(x)
+        x = self.residual2(x)
+
+        x = self.depthwise1(x)
+        x = self.se1(x)
+
+        x = self.depthwise2(x)
+        x = self.se2(x)
+
+        x = self.global_pool(x)
+
+        x = torch.flatten(x, 1)
+
+        features = self.feature_layer(x)
+
+        return features
