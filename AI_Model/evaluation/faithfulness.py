@@ -74,3 +74,67 @@ def deletion_test(model, image, heatmap, steps=10):
     return deletion_scores
 
 
+def insertion_test(model, image, heatmap, steps=10):
+    """
+    Measures how the target prediction changes
+    when the most important regions are progressively revealed.
+    """
+
+    model.eval()
+
+    batch_size, height, width = heatmap.shape
+
+    flat_heatmap = heatmap.reshape(batch_size, -1)
+
+    flat_image = image.clone().reshape(
+        batch_size, image.shape[1], -1
+    )
+
+    # Start with a zero-valued baseline
+    modified_image = torch.zeros_like(flat_image)
+
+    insertion_scores = []
+
+    pixels_per_step = (height * width) // steps
+
+    with torch.no_grad():
+        for step in range(steps + 1):
+
+            if step > 0:
+                num_pixels = min(
+                    step * pixels_per_step,
+                    height * width
+                )
+
+                indices = torch.argsort(
+                    flat_heatmap,
+                    dim=1,
+                    descending=True
+                )[:, :num_pixels]
+
+                modified_image.scatter_(
+                    2,
+                    indices.unsqueeze(1).expand(
+                        -1, image.shape[1], -1
+                    ),
+                    flat_image.gather(
+                        2,
+                        indices.unsqueeze(1).expand(
+                            -1, image.shape[1], -1
+                        )
+                    )
+                )
+
+            current_image = modified_image.reshape_as(image)
+
+            scores = model(current_image)
+
+            fake_score = torch.logsumexp(
+                scores[:, 1:], dim=1
+            )
+
+            insertion_scores.append(fake_score)
+
+    return torch.stack(insertion_scores, dim=1)
+
+
