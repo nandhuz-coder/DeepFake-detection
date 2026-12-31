@@ -1,157 +1,120 @@
+import math
+import random
 import cv2
 import numpy as np
 
 
-def jpeg_compression(image, quality=50):
+def _ensure_uint8_rgb(image: np.ndarray) -> np.ndarray:
     """
-    Apply JPEG compression to simulate image quality degradation.
-
-    Args:
-        image: RGB image as a NumPy array.
-        quality: JPEG quality from 1 to 100.
-
-    Returns:
-        Compressed RGB image.
+    Validate an RGB HWC image and return a uint8 RGB array.
+    - uint8 inputs: accepted in [0, 255].
+    - floating-point inputs: must be finite and strictly within [0.0, 1.0].
     """
+    if not isinstance(image, np.ndarray) or image.size == 0:
+        raise ValueError("Input image must be a non-empty NumPy array.")
+    if image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError(
+            f"Input image must have shape (H, W, 3) for RGB, got {image.shape}."
+        )
 
-    if image is None or image.size == 0:
-        raise ValueError("Invalid input image.")
+    if image.dtype == np.uint8:
+        return image
 
-    if not 1 <= quality <= 100:
-        raise ValueError("JPEG quality must be between 1 and 100.")
+    if np.issubdtype(image.dtype, np.floating):
+        if not np.isfinite(image).all():
+            raise ValueError("Floating-point input image contains NaN or Inf values.")
+        if float(image.min()) < 0.0 or float(image.max()) > 1.0:
+            raise ValueError(
+                "Floating-point input image must be in the explicit range [0.0, 1.0]."
+            )
+        return (image * 255.0).round().astype(np.uint8)
 
-    if image.dtype != np.uint8:
-        image = (np.clip(image, 0, 1) * 255).astype(np.uint8)
-
-    image_bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-
-    success, encoded = cv2.imencode(
-        ".jpg",
-        image_bgr,
-        [cv2.IMWRITE_JPEG_QUALITY, quality]
+    raise ValueError(
+        f"Unsupported image dtype {image.dtype}. Expected uint8 [0, 255] or float [0.0, 1.0]."
     )
 
+
+def jpeg_compression(image: np.ndarray, quality: int = 50) -> np.ndarray:
+    """Apply JPEG compression to an RGB HWC image and return RGB uint8."""
+    if (
+        isinstance(quality, bool)
+        or not isinstance(quality, (int, np.integer))
+        or not 1 <= int(quality) <= 100
+    ):
+        raise ValueError("JPEG quality must be an integer between 1 and 100.")
+    image = _ensure_uint8_rgb(image)
+    image_bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+    success, encoded = cv2.imencode(
+        ".jpg", image_bgr, [cv2.IMWRITE_JPEG_QUALITY, int(quality)]
+    )
     if not success:
         raise ValueError("JPEG compression failed.")
-
     decoded = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
-
-    compressed_image = cv2.cvtColor(
-        decoded,
-        cv2.COLOR_BGR2RGB
-    )
-
-    return compressed_image
+    if decoded is None:
+        raise ValueError("JPEG decoding failed.")
+    return cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
 
 
-def gaussian_blur(image, kernel_size=5):
+def gaussian_blur(image: np.ndarray, kernel_size: int = 5) -> np.ndarray:
+    """Apply Gaussian blur to an RGB HWC image and return RGB uint8."""
+    if (
+        isinstance(kernel_size, bool)
+        or not isinstance(kernel_size, (int, np.integer))
+        or int(kernel_size) <= 0
+        or int(kernel_size) % 2 == 0
+    ):
+        raise ValueError("Kernel size must be a positive odd integer.")
+    image = _ensure_uint8_rgb(image)
+    k = int(kernel_size)
+    return cv2.GaussianBlur(image, (k, k), sigmaX=0)
+
+
+def gaussian_noise(
+    image: np.ndarray, mean: float = 0.0, std: float = 15.0
+) -> np.ndarray:
+    """Add Gaussian noise to an RGB HWC image and return RGB uint8."""
+    if (
+        isinstance(mean, bool)
+        or not isinstance(mean, (int, float, np.number))
+        or not math.isfinite(float(mean))
+    ):
+        raise ValueError("Noise mean must be a finite number.")
+    if (
+        isinstance(std, bool)
+        or not isinstance(std, (int, float, np.number))
+        or not math.isfinite(float(std))
+        or float(std) < 0.0
+    ):
+        raise ValueError("Noise standard deviation must be a finite non-negative number.")
+
+    image = _ensure_uint8_rgb(image)
+    noise = np.random.normal(float(mean), float(std), image.shape)
+    noisy_image = np.clip(image.astype(np.float32) + noise, 0.0, 255.0)
+    return noisy_image.astype(np.uint8)
+
+
+def apply_random_degradation(
+    image: np.ndarray, probability: float = 0.5
+) -> np.ndarray:
     """
-    Apply Gaussian blur to an image.
+    Randomly apply one degradation technique to an RGB HWC image.
+    Always returns a new RGB uint8 NumPy (H, W, 3) array without mutating input.
     """
+    if (
+        isinstance(probability, bool)
+        or not isinstance(probability, (int, float, np.number))
+        or not math.isfinite(float(probability))
+        or not 0.0 <= float(probability) <= 1.0
+    ):
+        raise ValueError("Probability must be a finite number between 0.0 and 1.0.")
 
-    if image is None or image.size == 0:
-        raise ValueError("Invalid input image.")
+    image = _ensure_uint8_rgb(image)
+    if random.random() > float(probability):
+        return image.copy()
 
-    if kernel_size <= 0 or kernel_size % 2 == 0:
-        raise ValueError("Kernel size must be a positive odd number.")
-
-    if image.dtype != np.uint8:
-        image = (np.clip(image, 0, 1) * 255).astype(np.uint8)
-
-    blurred_image = cv2.GaussianBlur(
-        image,
-        (kernel_size, kernel_size),
-        sigmaX=0
-    )
-
-    return blurred_image
-
-
-def gaussian_noise(image, mean=0, std=15):
-    """
-    Add Gaussian noise to an image.
-
-    Args:
-        image: RGB image as a NumPy array.
-        mean: Mean of the Gaussian noise.
-        std: Standard deviation controlling noise strength.
-
-    Returns:
-        Noisy RGB image as uint8.
-    """
-
-    if image is None or image.size == 0:
-        raise ValueError("Invalid input image.")
-
-    if std < 0:
-        raise ValueError("Noise standard deviation cannot be negative.")
-
-    if image.dtype != np.uint8:
-        image = (np.clip(image, 0, 1) * 255).astype(np.uint8)
-
-    noise = np.random.normal(
-        mean,
-        std,
-        image.shape
-    )
-
-    noisy_image = image.astype(np.float32) + noise
-
-    noisy_image = np.clip(noisy_image, 0, 255).astype(np.uint8)
-
-    return noisy_image
-
-def apply_random_degradation(image):
-    """
-    Randomly apply one degradation technique.
-    """
-
-    import random
-
-    techniques = [
-        jpeg_compression,
-        gaussian_blur,
-        gaussian_noise
-    ]
-
-    selected_technique = random.choice(techniques)
-
-    if selected_technique == jpeg_compression:
-        result = selected_technique(image, quality=50)
-
-    elif selected_technique == gaussian_blur:
-        result = selected_technique(image, kernel_size=5)
-
-    else:
-        result = selected_technique(image, std=15)
-
-    # Convert output to normalized float32
-    result = result.astype(np.float32) / 255.0
-
-    return result
-
-
-def apply_random_degradation(image, probability=0.5):
-    """
-    Randomly apply one degradation technique with a given probability.
-    """
-
-    import random
-
-    if not 0.0 <= probability <= 1.0:
-        raise ValueError("Probability must be between 0 and 1.")
-
-    if random.random() > probability:
-        return image.astype(np.float32)
-
-    techniques = [
-        lambda img: jpeg_compression(img, quality=50),
-        lambda img: gaussian_blur(img, kernel_size=5),
-        lambda img: gaussian_noise(img, std=15)
-    ]
-
-    result = random.choice(techniques)(image)
-
-    return result.astype(np.float32) / 255.0
-
-
+    technique = random.choice(["jpeg", "blur", "noise"])
+    if technique == "jpeg":
+        return jpeg_compression(image, quality=random.randint(40, 80))
+    if technique == "blur":
+        return gaussian_blur(image, kernel_size=random.choice([3, 5]))
+    return gaussian_noise(image, std=random.uniform(5.0, 20.0))
