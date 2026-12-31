@@ -47,3 +47,8 @@ datasets/
 *.mp4
 *.avi
 *.mov
+checkpoints/
+extracted_frames/
+test_face.jpg
+processed_face.jpg
+*.mkv
